@@ -25,3 +25,6 @@ logs
 .env
 .env.production
 !.env.example
+
+# Agent instructions
+AGENTS.md
