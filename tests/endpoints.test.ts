@@ -29,6 +29,11 @@ describe('apiEndpoint', () => {
     expect(ApiEndpoint.AdminLauncherMod).toBe('/v1/panel/launcher/mods/:name')
   })
 
+  it('exposes launcher optional mods endpoints', () => {
+    expect(ApiEndpoint.AdminLauncherOptionalMods).toBe('/v1/panel/launcher/optional-mods')
+    expect(ApiEndpoint.AdminLauncherOptionalMod).toBe('/v1/panel/launcher/optional-mods/:name')
+  })
+
   it('exposes rcon endpoints', () => {
     expect(ApiEndpoint.ServerRconStatus).toBe('/v1/panel/server/rcon')
     expect(ApiEndpoint.ServerRconCommands).toBe('/v1/panel/server/rcon/commands')
@@ -52,6 +57,11 @@ describe('endpointUrl', () => {
   it('substitutes and encodes the mod name', () => {
     expect(endpointUrl(ApiEndpoint.AdminLauncherMod, { name: 'jei 1.jar' }))
       .toBe('/v1/panel/launcher/mods/jei%201.jar')
+  })
+
+  it('substitutes and encodes the optional mod name', () => {
+    expect(endpointUrl(ApiEndpoint.AdminLauncherOptionalMod, { name: 'jei 1.jar' }))
+      .toBe('/v1/panel/launcher/optional-mods/jei%201.jar')
   })
 
   it('leaves endpoints without params untouched', () => {

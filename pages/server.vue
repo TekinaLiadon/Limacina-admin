@@ -59,6 +59,7 @@
             v-model="password"
             type="password"
             class="input"
+            :maxlength="PASSWORD_MAX_LENGTH"
             placeholder="Минимум 6 символов"
             autocomplete="new-password"
             @keyup.enter="submit"
@@ -109,6 +110,8 @@
 </template>
 
 <script setup lang="ts">
+import { PASSWORD_MAX_LENGTH } from '~/composables/useUserPassword'
+
 definePageMeta({
   layout: 'admin',
   middleware: 'owner',

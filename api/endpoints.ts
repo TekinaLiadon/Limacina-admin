@@ -18,6 +18,8 @@ export enum ApiEndpoint {
   AdminLauncherRelease = '/v1/panel/launcher/release',
   AdminLauncherMods = '/v1/panel/launcher/mods',
   AdminLauncherMod = '/v1/panel/launcher/mods/:name',
+  AdminLauncherOptionalMods = '/v1/panel/launcher/optional-mods',
+  AdminLauncherOptionalMod = '/v1/panel/launcher/optional-mods/:name',
   AdminConfig = '/v1/panel/launcher/config',
   ServerRestart = '/v1/panel/server/restart',
   ServerRebuildStatus = '/v1/panel/server/rebuild',

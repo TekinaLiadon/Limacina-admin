@@ -8,6 +8,7 @@
           type="text"
           class="input"
           :value="search"
+          :maxlength="USERNAME_SEARCH_MAX_LENGTH"
           placeholder="Начало имени пользователя"
           @input="$emit('update:search', ($event.target as HTMLInputElement).value)"
         >
@@ -179,6 +180,7 @@
 <script setup lang="ts">
 import type { UserListItem } from '~/api/types'
 import { USERS_PER_PAGE } from '~/composables/useUsers'
+import { USERNAME_SEARCH_MAX_LENGTH } from '~/composables/useUsersList'
 import { INSTALL_ID_SEARCH_MAX_LENGTH, sanitizeInstallIdInput } from '~/utils/installId'
 
 const props = defineProps<{

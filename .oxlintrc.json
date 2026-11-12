@@ -1,0 +1,60 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "promise", "node", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "restriction": "error",
+    "style": "error",
+    "perf": "error"
+  },
+  "env": {
+    "builtin": true,
+    "browser": true,
+    "node": true,
+    "es2024": true
+  },
+  "rules": {
+    "no-undef": "off",
+    "unicorn/filename-case": ["error", { "cases": { "camelCase": true, "pascalCase": true, "kebabCase": true } }],
+    "curly": ["error", "multi-line"],
+    "id-length": ["error", { "min": 2, "max": 40, "exceptions": ["e", "_"] }],
+    "max-statements": ["error", 50],
+    "max-lines-per-function": ["error", { "max": 150, "skipBlankLines": true, "skipComments": true }],
+    "max-params": ["error", 4],
+    "typescript/explicit-function-return-type": ["error", { "allowExpressions": true, "allowTypedFunctionExpressions": true }],
+    "unicorn/catch-error-name": ["error", { "ignore": ["failure"] }],
+    "vitest/max-expects": ["error", { "max": 10 }],
+    "one-var": "off",
+    "no-magic-numbers": "off",
+    "sort-keys": "off",
+    "sort-imports": "off",
+    "no-ternary": "off",
+    "no-undefined": "off",
+    "unicorn/no-null": "off",
+    "oxc/no-async-await": "off",
+    "oxc/no-optional-chaining": "off",
+    "oxc/no-rest-spread-properties": "off",
+    "unicorn/no-document-cookie": "off",
+    "vitest/require-test-timeout": "off",
+    "vitest/prefer-expect-assertions": "off",
+    "vitest/require-hook": "off",
+    "vitest/prefer-describe-function-title": "off",
+    "vitest/no-hooks": "off",
+    "vitest/no-importing-vitest-globals": "off",
+    "vitest/prefer-strict-boolean-matchers": "off",
+    "vitest/prefer-called-once": "off",
+    "promise/prefer-await-to-then": "off"
+  },
+  "overrides": [
+    {
+      "files": ["tests/**/*.test.ts"],
+      "rules": {
+        "max-lines": ["error", { "max": 500 }],
+        "max-lines-per-function": ["error", { "max": 250, "skipBlankLines": true, "skipComments": true }]
+      }
+    }
+  ],
+  "ignorePatterns": [".nuxt", ".output", "dist", "coverage"]
+}

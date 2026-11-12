@@ -89,6 +89,124 @@ describe('useApiResource', () => {
     expect(loading.value).toBeFalsy()
   })
 
+  it('does not clear the current error in silent mode', async () => {
+    fetchMock.mockResolvedValue({ releases: [] })
+    const { error, handle, fetchResource } = makeResource({})
+
+    error.value = 'Прежняя ошибка'
+    await fetchResource(true)
+
+    expect(error.value).toBe('Прежняя ошибка')
+    expect(handle).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not write a failed silent fetch into error', async () => {
+    fetchMock.mockReturnValue(fail(500, { message: 'Внутренняя ошибка' }))
+    const { error, handle, fetchResource } = makeResource({})
+
+    await fetchResource(true)
+
+    expect(error.value).toBe('')
+    expect(handle).not.toHaveBeenCalled()
+  })
+
+  it('does not let a silent handler write error', async () => {
+    fetchMock.mockResolvedValue({ unexpected: 'shape' })
+    const loading = ref(false)
+    const error = ref('')
+    const fetchResource = useApiResource<unknown>({
+      endpoint: ENDPOINT,
+      loading,
+      error,
+      handle: () => {
+        error.value = FORMAT_ERROR
+      },
+    })
+
+    await fetchResource(true)
+
+    expect(error.value).toBe('')
+  })
+
+  it('does not let a silent handler clear the current error', async () => {
+    fetchMock.mockResolvedValue({ releases: [] })
+    const loading = ref(false)
+    const error = ref('Прежняя ошибка')
+    const fetchResource = useApiResource<unknown>({
+      endpoint: ENDPOINT,
+      loading,
+      error,
+      handle: () => {
+        error.value = ''
+      },
+    })
+
+    await fetchResource(true)
+
+    expect(error.value).toBe('Прежняя ошибка')
+  })
+
+  it('drops a stale success that lands after a newer fetch', async () => {
+    const older = Promise.withResolvers<unknown>()
+    const newer = Promise.withResolvers<unknown>()
+    fetchMock.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+    const { error, handle, fetchResource } = makeResource({})
+
+    const first = fetchResource()
+    const second = fetchResource()
+
+    newer.resolve({ releases: ['new'] })
+    await second
+
+    older.resolve({ releases: ['old'] })
+    await first
+
+    expect(handle).toHaveBeenCalledTimes(1)
+    expect(handle.mock.calls[0][0].data.value).toStrictEqual({ releases: ['new'] })
+    expect(error.value).toBe('')
+  })
+
+  it('keeps loading while another tracked fetch is still in flight', async () => {
+    const older = Promise.withResolvers<unknown>()
+    const newer = Promise.withResolvers<unknown>()
+    fetchMock.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+    const { loading, handle, fetchResource } = makeResource({})
+
+    const first = fetchResource()
+    const second = fetchResource()
+
+    older.resolve({ releases: ['old'] })
+    await first
+    expect(loading.value).toBeTruthy()
+
+    newer.resolve({ releases: ['new'] })
+    await second
+    expect(loading.value).toBeFalsy()
+    expect(handle).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a stale failure that lands after a newer success', async () => {
+    const older = Promise.withResolvers<unknown>()
+    const newer = Promise.withResolvers<unknown>()
+    fetchMock.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+    const { error, handle, fetchResource } = makeResource({})
+
+    const first = fetchResource()
+    const second = fetchResource()
+
+    newer.resolve({ releases: [] })
+    await second
+
+    older.reject(Object.assign(new Error('Request failed with 500'), {
+      statusCode: 500,
+      data: { message: 'Старый сбой' },
+    }))
+    await first
+
+    expect(error.value).toBe('')
+    expect(handle).toHaveBeenCalledTimes(1)
+  })
+
   it('reports the message and skips the handler when the request fails', async () => {
     fetchMock.mockReturnValue(fail(500, { message: 'Внутренняя ошибка' }))
     const { error, handle, fetchResource } = makeResource({})

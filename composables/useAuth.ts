@@ -21,7 +21,7 @@ export const useAuth = (): AuthApi => {
       body: { username, password },
     })
 
-    if (res.role === 'user') {
+    if (res.role !== 'admin' && res.role !== 'owner') {
       throw new Error('Доступ только для администраторов')
     }
 

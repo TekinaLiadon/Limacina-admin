@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
 import { useApi } from '~/composables/useApi'
+import { useAuth } from '~/composables/useAuth'
 import { readCookie, writeCookie } from '~/utils/authCookies'
 
 const API = 'http://api.test'
@@ -18,6 +19,7 @@ vi.stubGlobal('$fetch', fetchMock)
 vi.stubGlobal('navigateTo', navigateMock)
 vi.stubGlobal('useRuntimeConfig', () => ({ public: { apiBase: API } }))
 vi.stubGlobal('ref', ref)
+vi.stubGlobal('useApi', useApi)
 
 const ok = <TData>(data: TData): Promise<TData> => Promise.resolve(data)
 
@@ -51,15 +53,17 @@ const failOnce = (success: () => Promise<unknown>): (() => Promise<unknown>) => 
   }
 }
 
+const resetState = (): void => {
+  fetchMock.mockReset()
+  navigateMock.mockReset()
+  writeCookie('auth_token', null)
+  writeCookie('refresh_token', null)
+  writeCookie('user_role', null)
+  writeCookie('user_name', null)
+}
+
 describe('useApi', () => {
-  beforeEach(() => {
-    fetchMock.mockReset()
-    navigateMock.mockReset()
-    writeCookie('auth_token', null)
-    writeCookie('refresh_token', null)
-    writeCookie('user_role', null)
-    writeCookie('user_name', null)
-  })
+  beforeEach(resetState)
 
   describe('successful requests', () => {
     it('returns data on success', async () => {
@@ -321,5 +325,97 @@ describe('useApi', () => {
       expect(readCookie('user_role')).toBeNull()
       expect(readCookie('user_name')).toBeNull()
     })
+  })
+})
+
+describe('useApi session race with an in-flight refresh', () => {
+  beforeEach(resetState)
+
+  it('does not revive the session when cookies are cleared while the refresh is in flight', async () => {
+    writeCookie('auth_token', 'old-access')
+    writeCookie('refresh_token', 'old-refresh')
+
+    const refreshResponse = Promise.withResolvers<unknown>()
+    fetchMock.mockImplementation(routeByUrl({
+      [`${API}/v1/common/auth/refresh`]: () => refreshResponse.promise,
+      [`${API}/v1/common/auth/invalidate`]: () => ok({ success: true }),
+    }, failOnce(() => ok({ ok: true }))))
+
+    const request = useApi().get('/v1/panel/users')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${API}/v1/common/auth/refresh`, {
+      method: 'POST',
+      body: { refresh_token: 'old-refresh' },
+    }))
+
+    useAuth().logout()
+    refreshResponse.resolve(tokens('new-access', 'new-refresh'))
+
+    const { data, error } = await request
+
+    expect(data.value).toBeNull()
+    expect(error.value).toBe('Сессия истекла, войдите заново')
+    expect(readCookie('auth_token')).toBeNull()
+    expect(readCookie('refresh_token')).toBeNull()
+    expect(readCookie('user_role')).toBeNull()
+    expect(readCookie('user_name')).toBeNull()
+    expect(fetchMock.mock.calls.filter((call) => call[0] === `${API}/v1/panel/users`)).toHaveLength(1)
+    expect(fetchMock).toHaveBeenCalledWith(`${API}/v1/common/auth/invalidate`, {
+      method: 'POST',
+      body: { refresh_token: 'old-refresh' },
+    })
+    expect(navigateMock).toHaveBeenCalledWith('/login')
+  })
+
+  it('does not overwrite a new session created while the refresh is in flight', async () => {
+    writeCookie('auth_token', 'old-access')
+    writeCookie('refresh_token', 'old-refresh')
+
+    const refreshResponse = Promise.withResolvers<unknown>()
+    fetchMock.mockImplementation(routeByUrl({
+      [`${API}/v1/common/auth/refresh`]: () => refreshResponse.promise,
+    }, failOnce(() => ok({ ok: true }))))
+
+    const request = useApi().get('/v1/panel/users')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${API}/v1/common/auth/refresh`, {
+      method: 'POST',
+      body: { refresh_token: 'old-refresh' },
+    }))
+
+    writeCookie('auth_token', 'login-access')
+    writeCookie('refresh_token', 'login-refresh')
+    refreshResponse.resolve(tokens('new-access', 'new-refresh'))
+
+    await request
+
+    expect(readCookie('auth_token')).toBe('login-access')
+    expect(readCookie('refresh_token')).toBe('login-refresh')
+  })
+
+  it('keeps a new session when the refresh for the old one is rejected', async () => {
+    writeCookie('auth_token', 'old-access')
+    writeCookie('refresh_token', 'old-refresh')
+
+    const refreshResponse = Promise.withResolvers<unknown>()
+    fetchMock.mockImplementation(routeByUrl({
+      [`${API}/v1/common/auth/refresh`]: () => refreshResponse.promise,
+    }, failOnce(() => ok({ ok: true }))))
+
+    const request = useApi().get('/v1/panel/users')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith(`${API}/v1/common/auth/refresh`, {
+      method: 'POST',
+      body: { refresh_token: 'old-refresh' },
+    }))
+
+    writeCookie('auth_token', 'login-access')
+    writeCookie('refresh_token', 'login-refresh')
+    refreshResponse.reject(new Error('refresh rejected'))
+
+    const { data, error } = await request
+
+    expect(data.value).toStrictEqual({ ok: true })
+    expect(error.value).toBeNull()
+    expect(readCookie('auth_token')).toBe('login-access')
+    expect(readCookie('refresh_token')).toBe('login-refresh')
+    expect(navigateMock).not.toHaveBeenCalled()
   })
 })

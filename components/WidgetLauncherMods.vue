@@ -1,7 +1,7 @@
 <template>
   <details class="card mods-card">
     <summary class="mods-summary">
-      <span class="widget-title">Моды лаунчера</span>
+      <span class="widget-title">{{ title }}</span>
     </summary>
 
     <div class="mods-upload">
@@ -24,7 +24,12 @@
     <AppAlert v-if="uploadSuccess" :message="uploadSuccess" type="success" />
     <AppAlert v-if="deleteError" :message="deleteError" type="error" />
 
-    <AppDataState :loading="loading" :error="error" :empty="!mods.length" empty-text="В папке модов пусто">
+    <AppDataState
+      :loading="loading"
+      :error="error"
+      :empty="!mods.length"
+      :empty-text="emptyText"
+    >
       <ul class="mods-list">
         <li v-for="mod in mods" :key="mod.name" class="mod-row">
           <span class="mod-name">{{ mod.name }}</span>
@@ -55,6 +60,8 @@ import type { ModFile } from '~/api/types'
 import { formatBytes } from '~/utils/format'
 
 const props = defineProps<{
+  title: string
+  emptyText: string
   mods: ModFile[]
   loading: boolean
   error: string
@@ -84,7 +91,8 @@ const onFilesChange = (event: Event): void => {
   input.value = ''
 }
 
-watch(() => props.uploadSuccess, () => {
+watch(() => props.uploadSuccess, (value) => {
+  if (!value) return
   files.value = []
 })
 
@@ -103,6 +111,11 @@ const confirmDelete = (): void => {
 
 .mods-card {
   margin-top: 24px;
+}
+
+.mods-card :deep(.card.empty-state) {
+  background: none;
+  border: none;
 }
 
 .mods-card[open] .mods-summary {
@@ -206,9 +219,5 @@ const confirmDelete = (): void => {
   font-size: 0.6875rem;
   color: var(--text-muted);
   white-space: nowrap;
-}
-
-.alert {
-  margin-bottom: 16px;
 }
 </style>

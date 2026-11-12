@@ -84,7 +84,7 @@ export const formatJson = (obj: unknown): string => {
 }
 
 const HIDDEN_HEADERS = new Set(['host', 'connection', 'accept-encoding', 'cache-control'])
-const MASKED_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'set-cookie'])
+const MASKED_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'x-launcher-id'])
 
 const maskHeaders = (headers: Record<string, string>): Record<string, string> => {
   const filtered: Record<string, string> = {}

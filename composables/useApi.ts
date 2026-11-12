@@ -25,30 +25,31 @@ interface ApiClient {
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 type RequestBody = Record<string, unknown> | FormData
 
-let refreshInFlight: Promise<boolean> | null = null
+type RefreshOutcome = 'refreshed' | 'failed' | 'superseded'
+
+let refreshInFlight: Promise<RefreshOutcome> | null = null
 
 export const useApi = (): ApiClient => {
   const config = useRuntimeConfig()
   const baseURL = config.public.apiBase
 
-  const refreshTokens = (): Promise<boolean> => {
+  const refreshTokens = (refreshToken: string): Promise<RefreshOutcome> => {
     if (!refreshInFlight) {
-      refreshInFlight = (async () => {
-        const refreshToken = readCookie(REFRESH_COOKIE)
-        if (!refreshToken) return false
-
+      refreshInFlight = (async (): Promise<RefreshOutcome> => {
         try {
           const res = await $fetch<AuthResponse>(`${baseURL}${ApiEndpoint.AuthRefresh}`, {
             method: 'POST',
             body: { refresh_token: refreshToken },
           })
+          if (readCookie(REFRESH_COOKIE) !== refreshToken) return 'superseded'
           writeCookie(ACCESS_COOKIE, res.tokens.access_token)
           writeCookie(REFRESH_COOKIE, res.tokens.refresh_token)
           if (res.role) writeCookie(ROLE_COOKIE, res.role)
           if (res.username) writeCookie(USER_NAME_COOKIE, res.username)
-          return true
+          return 'refreshed'
         } catch {
-          return false
+          if (readCookie(REFRESH_COOKIE) !== refreshToken) return 'superseded'
+          return 'failed'
         }
       })().finally(() => {
         refreshInFlight = null
@@ -101,8 +102,11 @@ export const useApi = (): ApiClient => {
         data.value = await attempt()
       } catch (failure) {
         if (toFetchError(failure).statusCode !== 401) throw failure
-        const refreshed = await refreshTokens()
-        if (!refreshed) throw failure
+        const refreshToken = readCookie(REFRESH_COOKIE)
+        if (!refreshToken) throw failure
+        const outcome = await refreshTokens(refreshToken)
+        if (outcome === 'superseded' && !readCookie(ACCESS_COOKIE)) throw failure
+        if (outcome === 'failed') throw failure
         data.value = await attempt()
       }
     } catch (failure) {

@@ -1,12 +1,14 @@
 import { type LogEntry, parseLines } from '~/utils/logHelpers'
 import { ApiEndpoint } from '~/api/endpoints'
-import type { LogPage } from '~/api/types'
+import { toLogDates, type LogDates, type LogPage } from '~/api/types'
 import { debounce } from '~/utils/debounce'
 
 const LEVELS = new Set(['10', '20', '30', '40', '50', '60'])
 const LIMITS = new Set([100, 250, 500, 1000])
 const DEFAULT_LIMIT = 100
 const FILTER_DEBOUNCE_MS = 400
+
+const STATUS_PATTERN = /^[1-5]\d{2}$/u
 
 const queryString = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -63,7 +65,7 @@ export const useLogs = (): LogsState => {
   if (LIMITS.has(queryLimit)) limit.value = queryLimit
 
   const queryStatus = queryString(route.query.status)
-  if (/^\d{3}$/u.test(queryStatus)) statusCode.value = queryStatus
+  if (STATUS_PATTERN.test(queryStatus)) statusCode.value = queryStatus
 
   const queryUrl = queryString(route.query.url)
   if (queryUrl) urlFilter.value = queryUrl
@@ -139,16 +141,16 @@ export const useLogs = (): LogsState => {
     error.value = ''
 
     try {
-      const { data, error: err } = await get<string[]>(ApiEndpoint.AdminLogDates)
+      const { data, error: err } = await get<LogDates>(ApiEndpoint.AdminLogDates)
       if (err.value) {
         error.value = err.value
         return
       }
-      if (data.value?.length) {
-        dates.value = data.value
-        selectedDate.value = data.value.includes(queryDate) ? queryDate : data.value[0]
-        await fetchLogs()
-      }
+      const available = toLogDates(data.value)
+      if (available.length === 0) return
+      dates.value = available
+      selectedDate.value = available.includes(queryDate) ? queryDate : available[0]
+      await fetchLogs()
     } finally {
       loading.value = false
     }

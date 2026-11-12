@@ -6,6 +6,7 @@ import { debounce } from '~/utils/debounce'
 import { normalizeInstallIdSearch } from '~/utils/installId'
 
 const SEARCH_DEBOUNCE_MS = 400
+export const USERNAME_SEARCH_MAX_LENGTH = 64
 
 interface UsersListOptions {
   endpoint: ApiEndpoint
@@ -68,7 +69,9 @@ export const useUsersList = <TItem>({
       const { data, error: err } = await get<Page<TItem>>(endpoint, {
         limit: perPage,
         offset: (page.value - 1) * perPage,
-        username: withSearch ? search.value.trim() || undefined : undefined,
+        username: withSearch
+          ? search.value.trim().slice(0, USERNAME_SEARCH_MAX_LENGTH) || undefined
+          : undefined,
         installId: withInstallIdSearch
           ? normalizeInstallIdSearch(installIdSearch.value) || undefined
           : undefined,

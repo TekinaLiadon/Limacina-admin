@@ -1,3 +1,26 @@
+import { useRuntimeConfig } from 'nuxt/kit'
+
+const API_BASE_ENV = 'NUXT_PUBLIC_API_BASE'
+const PREPARE_OPTION = '_prepare'
+
+const isHttpUrl = (value: string): boolean => {
+  if (value.endsWith('/')) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+const assertApiBase = (apiBase: unknown, prepare: boolean): void => {
+  if (prepare) return
+  if (typeof apiBase === 'string' && isHttpUrl(apiBase.trim())) return
+  throw new Error(
+    `${API_BASE_ENV} не задан, не является абсолютным http(s) URL или содержит завершающий слэш: ${JSON.stringify(apiBase)}. ` +
+      `Скопируйте .env.example в .env и укажите ${API_BASE_ENV} либо задайте переменную окружения.`,
+  )
+}
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -29,6 +52,11 @@ export default defineNuxtConfig({
     },
   },
   hooks: {
+    ready(nuxt) {
+      const options = nuxt.options as unknown as Record<string, boolean | undefined>
+      const publicConfig = useRuntimeConfig().public as { apiBase?: unknown }
+      assertApiBase(publicConfig.apiBase, options[PREPARE_OPTION] === true)
+    },
     'vite:extendConfig'(config, { isClient }) {
       if (!isClient) return
       interface ViteEnvironments { environments?: Record<string, object> }

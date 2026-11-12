@@ -206,6 +206,35 @@ describe('reqHeaderPairs', () => {
     expect(pairs.find((header) => header.name === 'Content-Type')?.value).toBe('application/json')
   })
 
+  it('masks the launcher install id header', () => {
+    const entry: LogEntry = {
+      level: 30,
+      time: 0,
+      req: {
+        headers: {
+          'x-launcher-id': 'v1-0123456789abcdef0123456789abcdef',
+          'content-type': 'application/json',
+        },
+      },
+    }
+    const pairs = reqHeaderPairs(entry)
+    expect(pairs.find((header) => header.name === 'x-launcher-id')?.value).toBe('***')
+    expect(pairs.find((header) => header.name === 'content-type')?.value).toBe('application/json')
+  })
+
+  it('masks the launcher install id header regardless of case', () => {
+    const entry: LogEntry = {
+      level: 30,
+      time: 0,
+      req: {
+        headers: {
+          'X-Launcher-Id': 'v1-0123456789abcdef0123456789abcdef',
+        },
+      },
+    }
+    expect(reqHeaderPairs(entry)[0]?.value).toBe('***')
+  })
+
   it('filters hidden headers regardless of case', () => {
     const entry: LogEntry = {
       level: 30,

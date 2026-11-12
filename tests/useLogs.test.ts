@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick } from 'vue'
 import { useApi } from '~/composables/useApi'
 import { useLogs } from '~/composables/useLogs'
 import { ApiEndpoint } from '~/api/endpoints'
-import type { LogPage } from '~/api/types'
+import type { LogDates, LogPage } from '~/api/types'
 
 const API = 'http://api.test'
 
@@ -54,9 +54,9 @@ const fail = (statusCode: number, data?: Record<string, unknown>): Promise<never
 
 const lastUrl = (): string => fetchMock.mock.calls.at(-1)?.[0] ?? ''
 
-const datesHandler = (dates: string[], logs: LogPage): ((url: string) => Promise<unknown>) => {
+const datesHandler = (datesPayload: unknown, logs: LogPage): ((url: string) => Promise<unknown>) => {
   const datesUrl = `${API}${ApiEndpoint.AdminLogDates}`
-  return (url: string) => (url === datesUrl ? Promise.resolve(dates) : Promise.resolve(logs))
+  return (url: string) => (url === datesUrl ? Promise.resolve(datesPayload) : Promise.resolve(logs))
 }
 
 describe('useLogs', () => {
@@ -161,6 +161,22 @@ describe('useLogs', () => {
     expect(state.levelFilter.value).toBe('')
     expect(state.limit.value).toBe(100)
     expect(state.statusCode.value).toBe('')
+  })
+
+  it('ignores a URL status code outside the HTTP range', () => {
+    routeMock.query = { status: '600' }
+    expect(useLogs().statusCode.value).toBe('')
+
+    routeMock.query = { status: '099' }
+    expect(useLogs().statusCode.value).toBe('')
+  })
+
+  it('accepts the range boundaries of a URL status code', () => {
+    routeMock.query = { status: '599' }
+    expect(useLogs().statusCode.value).toBe('599')
+
+    routeMock.query = { status: '100' }
+    expect(useLogs().statusCode.value).toBe('100')
   })
 
   it('expands and collapses a log row', () => {
@@ -307,6 +323,39 @@ describe('useLogs', () => {
     expect(state.selectedDate.value).toBe('2026-01-02')
     expect(state.parsedLines.value).toHaveLength(1)
     expect(state.loading.value).toBeFalsy()
+  })
+
+  it('loads available dates from the wrapped contract and honors the URL date', async () => {
+    routeMock.query = { date: '2026-01-01' }
+    const payload: LogDates = { dates: ['2026-01-02', '2026-01-01'] }
+    fetchMock.mockImplementation(datesHandler(payload, logPage([LINE], 1, 0)))
+
+    const state = useLogs()
+    await state.fetchDates()
+
+    expect(state.dates.value).toStrictEqual(['2026-01-02', '2026-01-01'])
+    expect(state.selectedDate.value).toBe('2026-01-01')
+  })
+
+  it('ignores a dates response of an unexpected shape', async () => {
+    fetchMock.mockImplementation(datesHandler({ unexpected: true }, logPage([LINE], 1, 0)))
+
+    const state = useLogs()
+    await state.fetchDates()
+
+    expect(state.dates.value).toStrictEqual([])
+    expect(state.selectedDate.value).toBe('')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a dates response carrying non-string entries', async () => {
+    fetchMock.mockImplementation(datesHandler([42, '2026-01-01'], logPage([LINE], 1, 0)))
+
+    const state = useLogs()
+    await state.fetchDates()
+
+    expect(state.dates.value).toStrictEqual(['2026-01-01'])
+    expect(state.selectedDate.value).toBe('2026-01-01')
   })
 
   it('keeps the date from the URL when it is available', async () => {

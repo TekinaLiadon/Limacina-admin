@@ -209,6 +209,36 @@ describe('useUsersList', () => {
     expect(fetchMock.mock.calls[0]?.[0]).toContain('installId=v1-abc')
   })
 
+  it('sends a 64-character username search intact', async () => {
+    fetchMock.mockResolvedValue(page([user('john')], 1, 0))
+
+    const state = useUsersList<UserListItem>({
+      endpoint: ApiEndpoint.AdminUsers,
+      perPage: PER_PAGE,
+      withSearch: true,
+    })
+    state.search.value = 'a'.repeat(64)
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const username = new URL(fetchMock.mock.calls[0]?.[0]).searchParams.get('username')
+    expect(username).toHaveLength(64)
+  })
+
+  it('caps a 65-character username search to the server limit', async () => {
+    fetchMock.mockResolvedValue(page([user('john')], 1, 0))
+
+    const state = useUsersList<UserListItem>({
+      endpoint: ApiEndpoint.AdminUsers,
+      perPage: PER_PAGE,
+      withSearch: true,
+    })
+    state.search.value = 'a'.repeat(65)
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    const username = new URL(fetchMock.mock.calls[0]?.[0]).searchParams.get('username')
+    expect(username).toHaveLength(64)
+  })
+
   it('omits a malformed install id search', async () => {
     fetchMock.mockResolvedValue(page([user('john')], 1, 0))
 

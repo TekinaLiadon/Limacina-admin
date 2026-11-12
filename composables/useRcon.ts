@@ -48,16 +48,16 @@ export const useRcon = (): RconState => {
   }
 
   const fetchStatus = async (): Promise<void> => {
-    if (statusCache && statusCache.expiresAt > Date.now()) {
-      enabled.value = statusCache.enabled
-      if (statusCache.enabled && commands.value.length === 0) await fetchCommands()
-      return
-    }
-
     statusLoading.value = true
     statusError.value = ''
 
     try {
+      if (statusCache && statusCache.expiresAt > Date.now()) {
+        enabled.value = statusCache.enabled
+        if (statusCache.enabled && commands.value.length === 0) await fetchCommands()
+        return
+      }
+
       const { data, error: err } = await get<RconStatus>(ApiEndpoint.ServerRconStatus)
 
       if (err.value) {

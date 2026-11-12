@@ -55,6 +55,16 @@ export interface LogPage {
   lines: string[]
 }
 
+export interface LogDates {
+  dates: string[]
+}
+
+export const toLogDates = (value: unknown): string[] => {
+  const list: unknown = Array.isArray(value) ? value : (value as Partial<LogDates> | null)?.dates
+  if (!Array.isArray(list)) return []
+  return list.filter((date): date is string => typeof date === 'string')
+}
+
 export interface UpdaterPlatformRelease {
   url: string
   signature: string

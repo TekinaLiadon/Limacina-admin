@@ -6,6 +6,7 @@ export interface NavItem {
 }
 
 export const navItems: NavItem[] = [
+  { path: '/', label: 'Главная' },
   { path: '/unapproved', label: 'Неодобренные' },
   { path: '/users', label: 'Пользователи' },
   { path: '/notifications', label: 'Нотификации', disabled: true },
@@ -16,6 +17,7 @@ export const navItems: NavItem[] = [
 ]
 
 export const navTitles: Record<string, string> = {
+  '/': 'Главная',
   '/unapproved': 'Неодобренные пользователи',
   '/users': 'Пользователи',
   '/notifications': 'Нотификации',
