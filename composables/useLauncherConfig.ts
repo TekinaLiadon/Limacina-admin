@@ -3,6 +3,17 @@ import { API_FORMAT_ERROR, isLauncherConfig, type LauncherConfig } from '~/api/t
 
 export type { LauncherConfig } from '~/api/types'
 
+export const SYNC_FOLDERS_MAX = 100
+
+export const normalizeSyncFolders = (folders: string[]): string[] => {
+  const normalized = folders
+    .map((folder) => folder.trim().replaceAll('\\', '/').replaceAll(/^\/+|\/+$/gu, ''))
+    .filter((folder) =>
+      folder.length > 0 && folder.split('/').every((part) => part !== '' && part !== '.' && part !== '..'))
+
+  return [...new Set(normalized)].slice(0, SYNC_FOLDERS_MAX)
+}
+
 export interface LauncherConfigForm {
   projectName: string
   mcVersion: string
@@ -12,6 +23,7 @@ export interface LauncherConfigForm {
   maxMemory: string
   online: boolean | null
   jvmArgs: string
+  syncFolders: string[]
 }
 
 const defaultConfig = (): LauncherConfigForm => ({
@@ -23,6 +35,7 @@ const defaultConfig = (): LauncherConfigForm => ({
   maxMemory: '',
   online: null,
   jvmArgs: '',
+  syncFolders: [],
 })
 
 interface LauncherConfigState {
@@ -36,6 +49,8 @@ interface LauncherConfigState {
   saveSuccess: Ref<string>
   fetchConfig: () => Promise<void>
   saveConfig: () => Promise<void>
+  addSyncFolder: () => void
+  removeSyncFolder: (index: number) => void
 }
 
 export const useLauncherConfig = (): LauncherConfigState => {
@@ -69,6 +84,7 @@ export const useLauncherConfig = (): LauncherConfigState => {
           maxMemory: data.value.maxMemory,
           online: data.value.online,
           jvmArgs: data.value.jvmArgs.join(' '),
+          syncFolders: [...(data.value.syncFolders ?? [])],
         })
       } else if (data.value) {
         error.value = API_FORMAT_ERROR
@@ -79,11 +95,21 @@ export const useLauncherConfig = (): LauncherConfigState => {
     },
   })
 
+  const addSyncFolder = (): void => {
+    if (form.syncFolders.length >= SYNC_FOLDERS_MAX) return
+    form.syncFolders.push('')
+  }
+
+  const removeSyncFolder = (index: number): void => {
+    form.syncFolders.splice(index, 1)
+  }
+
   const saveConfig = async (): Promise<void> => {
     saving.value = true
     saveError.value = ''
     saveSuccess.value = ''
 
+    const syncFolders = normalizeSyncFolders(form.syncFolders)
     const body = {
       projectName: form.projectName,
       mcVersion: form.mcVersion,
@@ -93,6 +119,7 @@ export const useLauncherConfig = (): LauncherConfigState => {
       maxMemory: form.maxMemory,
       online: form.online,
       jvmArgs: form.jvmArgs.split(/\s+/u).filter(Boolean),
+      syncFolders,
     }
 
     try {
@@ -103,6 +130,7 @@ export const useLauncherConfig = (): LauncherConfigState => {
       } else {
         saveSuccess.value = isNew.value ? 'Конфиг создан' : 'Конфиг обновлён'
         isNew.value = false
+        form.syncFolders = syncFolders
         if (res.data.value) config.value = res.data.value
       }
     } finally {
@@ -113,6 +141,6 @@ export const useLauncherConfig = (): LauncherConfigState => {
   return {
     config, isNew, loading, error, form,
     saving, saveError, saveSuccess,
-    fetchConfig, saveConfig,
+    fetchConfig, saveConfig, addSyncFolder, removeSyncFolder,
   }
 }

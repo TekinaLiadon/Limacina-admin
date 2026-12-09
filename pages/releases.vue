@@ -71,6 +71,8 @@
         :save-error="saveError"
         :save-success="saveSuccess"
         @save="saveConfig"
+        @add-sync-folder="addSyncFolder"
+        @remove-sync-folder="removeSyncFolder"
       />
     </AppDataState>
   </div>
@@ -100,6 +102,7 @@ const {
 const {
   isNew, form: configForm, loading: configLoading, error: configError,
   saving, saveError, saveSuccess, fetchConfig, saveConfig,
+  addSyncFolder, removeSyncFolder,
 } = useLauncherConfig()
 
 const {

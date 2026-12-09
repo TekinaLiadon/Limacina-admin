@@ -160,6 +160,7 @@ export interface LauncherConfig {
   minMemory: string
   maxMemory: string
   online: boolean
+  syncFolders?: string[]
 }
 
 export const isLauncherConfig = (value: unknown): value is LauncherConfig =>
@@ -171,4 +172,5 @@ export const isLauncherConfig = (value: unknown): value is LauncherConfig =>
   typeof (value as LauncherConfig).minMemory === 'string' &&
   typeof (value as LauncherConfig).maxMemory === 'string' &&
   typeof (value as LauncherConfig).online === 'boolean' &&
-  Array.isArray((value as LauncherConfig).jvmArgs)
+  Array.isArray((value as LauncherConfig).jvmArgs) &&
+  ((value as LauncherConfig).syncFolders === undefined || Array.isArray((value as LauncherConfig).syncFolders))

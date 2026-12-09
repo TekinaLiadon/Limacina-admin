@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref, reactive } from 'vue'
 import { useApi } from '~/composables/useApi'
 import { useApiResource } from '~/composables/useApiResource'
-import { useLauncherConfig } from '~/composables/useLauncherConfig'
+import { normalizeSyncFolders, SYNC_FOLDERS_MAX, useLauncherConfig } from '~/composables/useLauncherConfig'
 import { API_FORMAT_ERROR, type LauncherConfig } from '~/api/types'
 import { ApiEndpoint } from '~/api/endpoints'
 
@@ -72,6 +72,24 @@ describe('useLauncherConfig', () => {
     expect(form.jvmArgs).toBe('-Xmx4G -Xms2G')
   })
 
+  it('fills syncFolders from the config', async () => {
+    fetchMock.mockResolvedValue({ ...validConfig, syncFolders: ['mods', 'config'] })
+
+    const { form, fetchConfig } = useLauncherConfig()
+    await fetchConfig()
+
+    expect(form.syncFolders).toStrictEqual(['mods', 'config'])
+  })
+
+  it('defaults syncFolders to an empty list when the config has none', async () => {
+    fetchMock.mockResolvedValue(validConfig)
+
+    const { form, fetchConfig } = useLauncherConfig()
+    await fetchConfig()
+
+    expect(form.syncFolders).toStrictEqual([])
+  })
+
   it('switches to the create form on 404', async () => {
     fetchMock.mockReturnValue(fail(404, { message: 'Not found' }))
 
@@ -124,6 +142,55 @@ describe('useLauncherConfig', () => {
     expect(url).toBe(`${API}${ApiEndpoint.AdminConfig}`)
     expect(opts.method).toBe('PATCH')
     expect(opts.body).toMatchObject({ projectName: 'limacina', jvmArgs: ['-Xmx4G', '-Xms2G'] })
+  })
+
+  it('normalizes syncFolders before saving', async () => {
+    fetchMock.mockResolvedValue(validConfig)
+
+    const { form, saveConfig } = useLauncherConfig()
+    form.syncFolders = [' mods/ ', '/config', String.raw`config\sub`, 'mods', '', '..', './config', 'config//sub', 'a/../b']
+    await saveConfig()
+
+    const [[, opts]] = fetchMock.mock.calls
+    expect(opts.body).toMatchObject({ syncFolders: ['mods', 'config', 'config/sub'] })
+    expect(form.syncFolders).toStrictEqual(['mods', 'config', 'config/sub'])
+  })
+
+  it('saves an empty syncFolders list as an empty array', async () => {
+    fetchMock.mockResolvedValue(validConfig)
+
+    const { form, saveConfig } = useLauncherConfig()
+    form.syncFolders = []
+    await saveConfig()
+
+    const [[, opts]] = fetchMock.mock.calls
+    expect(opts.body).toMatchObject({ syncFolders: [] })
+  })
+
+  it('caps syncFolders at the backend limit', () => {
+    const many = Array.from({ length: SYNC_FOLDERS_MAX + 5 }, (_, index) => `folder-${index}`)
+
+    expect(normalizeSyncFolders(many)).toHaveLength(SYNC_FOLDERS_MAX)
+  })
+
+  it('adds and removes sync folder rows', () => {
+    const { form, addSyncFolder, removeSyncFolder } = useLauncherConfig()
+
+    addSyncFolder()
+    expect(form.syncFolders).toStrictEqual([''])
+
+    form.syncFolders = ['a', 'b', 'c']
+    removeSyncFolder(1)
+    expect(form.syncFolders).toStrictEqual(['a', 'c'])
+  })
+
+  it('does not add sync folder rows past the limit', () => {
+    const { form, addSyncFolder } = useLauncherConfig()
+
+    form.syncFolders = Array.from({ length: SYNC_FOLDERS_MAX }, (_, index) => `folder-${index}`)
+    addSyncFolder()
+
+    expect(form.syncFolders).toHaveLength(SYNC_FOLDERS_MAX)
   })
 
   it('reports a creation when saving a brand new config', async () => {

@@ -28,6 +28,17 @@ describe('isLauncherConfig', () => {
     expect(isLauncherConfig({ ...validConfig(), jvmArgs: { args: 1 } })).toBeFalsy()
   })
 
+  it('accepts an optional syncFolders array', () => {
+    expect(isLauncherConfig({ ...validConfig(), syncFolders: ['mods', 'config'] })).toBeTruthy()
+    expect(isLauncherConfig({ ...validConfig(), syncFolders: [] })).toBeTruthy()
+    expect(isLauncherConfig(validConfig())).toBeTruthy()
+  })
+
+  it('rejects syncFolders that is not an array', () => {
+    expect(isLauncherConfig({ ...validConfig(), syncFolders: 'mods' })).toBeFalsy()
+    expect(isLauncherConfig({ ...validConfig(), syncFolders: null })).toBeFalsy()
+  })
+
   it('rejects wrong field types', () => {
     expect(isLauncherConfig({ ...validConfig(), online: 'true' })).toBeFalsy()
     expect(isLauncherConfig({ ...validConfig(), projectName: 42 })).toBeFalsy()
